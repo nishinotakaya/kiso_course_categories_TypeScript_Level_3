@@ -1,45 +1,18 @@
-import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import Posts from './posts'
 import NewPost from './posts/new'
 import EditPost from './posts/edit'
 import Register from './users/register'
 import Login from './users/login'
-import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { AuthProvider } from './contexts/AuthContext'
+import Navigation from './components/Navigation'
 import { Suspense } from 'react'
 
 function AppContent() {
-  const location = useLocation()
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-
-  const handleLogout = () => {
-    logout()
-    navigate('/')
-  }
-
-  // ログイン画面とユーザー登録画面以外でヘッダーを表示
-  const shouldShowHeader = !['/', '/users/login', '/users/register'].includes(location.pathname)
-
   return (
     <Suspense fallback={<div>Loading...</div>}>
       <div style={{ width: '100%', overflow: 'hidden' }}>
-        {shouldShowHeader && (
-          <header>
-            <div>
-              <button onClick={() => navigate('/posts')}>投稿一覧</button>
-            </div>
-            <div>
-              {user ? (
-                <>
-                  <span style={{ color: 'white' }}>ようこそ、{user.username}さん</span>
-                  <button onClick={handleLogout}>ログアウト</button>
-                </>
-              ) : (
-                <span style={{ color: 'white' }}>ログインしていません</span>
-              )}
-            </div>
-          </header>
-        )}
+        <Navigation />
         <Routes>
           <Route path="/" element={<Login />} />
           <Route path="/posts" element={<Posts />} />

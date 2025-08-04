@@ -22,9 +22,6 @@ const Navigation: React.FC = () => {
         {currentPath !== '/posts' && currentPath !== '/' && currentPath !== '/users/login' && currentPath !== '/users/register' && (
           <button onClick={() => navigate('/posts')}>投稿一覧</button>
         )}
-        {currentPath !== '/' && currentPath !== '/users/login' && currentPath !== '/users/register' && (
-          <button onClick={() => navigate('/users/login')}>ユーザーログイン</button>
-        )}
         {user && (
           <div>
             <span>ようこそ、{user.username}さん</span>
