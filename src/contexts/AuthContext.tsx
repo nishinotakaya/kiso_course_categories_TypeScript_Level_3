@@ -7,6 +7,7 @@ interface User {
   password: string
 }
 
+// AuthContextTypeは、認証に関する状態と操作を定義.
 interface AuthContextType {
   user: User | null
   users: User[]
@@ -25,6 +26,7 @@ export const useAuth = () => {
   return context
 }
 
+// AuthProviderコンポーネントの子要素を定義
 interface AuthProviderProps {
   children: ReactNode
 }
@@ -32,14 +34,7 @@ interface AuthProviderProps {
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null)
   const [users, setUsers] = useState<User[]>([])
-
-  // 次のIDを計算する関数(ユーザーidが被らないようにする)
-  const getNextId = (): number => {
-    if (users.length === 0) return 1
-    // 最後のユーザーのIDを取得（配列はID順に並んでいるため）
-    const lastUser = users[users.length - 1]
-    return parseInt(lastUser.id) + 1
-  }
+  let nextId = 1
 
   // childrenの中身を確認（開発時のみ）
   console.log('AuthProvider children:', children)
@@ -81,8 +76,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       return false
     }
 
+    // ユーザーIDの自動生成
     const newUser: User = {
-      id: getNextId().toString(),
+      id: nextId.toString(),
       username: username,
       email: email,
       password: password
@@ -90,6 +86,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     setUsers(prevUsers => [...prevUsers, newUser])
     setUser(newUser)
+    nextId++
     console.log('ユーザー登録成功:', newUser)
     return true
   }
