@@ -16,10 +16,20 @@ export interface Post {
   updatedAt: Date
 }
 
+export interface Follow {
+  id: string
+  followerId: string  // フォローする人のID
+  followingId: string // フォローされる人のID
+  createdAt: Date
+}
 export interface AuthContextType {
   user: User | null
   users: User[]
   login: (email: string, password: string) => Promise<boolean>
   logout: () => void
   register: (username: string, email: string, password: string) => Promise<boolean>
+  followUser: (userId: string) => Promise<boolean>
+  unfollowUser: (userId: string) => Promise<boolean>
+  getFollowingUsers: () => Promise<string[]>
+  isFollowing: (userId: string) => Promise<boolean>
 } 

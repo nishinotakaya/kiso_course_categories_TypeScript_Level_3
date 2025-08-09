@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { getAllPosts, deletePost } from '../utils/indexedDB'
 import { Post } from '../types'
+import UserListModal from '../components/UserListModal'
 
 const Posts: React.FC = () => {
   const navigate = useNavigate()
@@ -10,13 +11,14 @@ const Posts: React.FC = () => {
   const { user } = useAuth()
   const [posts, setPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(true)
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   // 投稿一覧を取得
   useEffect(() => {
     const loadPosts = async () => {
       try {
-        const allPosts = await getAllPosts()
-        setPosts(allPosts)
+        const postsData = await getAllPosts(user?.id)
+        setPosts(postsData)
       } catch (error) {
         console.error('投稿の読み込みに失敗しました:', error)
       } finally {
@@ -24,7 +26,17 @@ const Posts: React.FC = () => {
       }
     }
     loadPosts()
-  }, [])
+  }, [user])
+
+  // フォロー状態変更時の投稿再読み込み
+  const refreshPosts = async () => {
+    try {
+      const postsData = await getAllPosts(user?.id)
+      setPosts(postsData)
+    } catch (error) {
+      console.error('投稿の再読み込みに失敗しました:', error)
+    }
+  }
 
   // 投稿削除
   const handleDelete = async (postId: string) => {
@@ -46,15 +58,26 @@ const Posts: React.FC = () => {
   return (
     <div>
       <h1>投稿一覧</h1>
-      {location.pathname === '/posts' && (
-        <button onClick={() => navigate('/posts/new')}>
-          新規投稿
+
+      <div style={{ marginBottom: '20px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        {location.pathname === '/posts' && (
+          <button onClick={() => navigate('/posts/new')}>
+            新規投稿
+          </button>
+        )}
+
+        <button onClick={() => setIsModalOpen(true)}>
+          フォロー
         </button>
-      )}
+
+        <button onClick={() => navigate('/users')}>
+          ユーザー一覧
+        </button>
+      </div>
 
       <div>
         {posts.length === 0 ? (
-          <p>投稿がありません</p>
+          <p>{user ? 'フォロー中のユーザーの投稿がありません' : '投稿がありません'}</p>
         ) : (
           posts.map((post) => (
             <div key={post.id}>
@@ -77,6 +100,14 @@ const Posts: React.FC = () => {
           ))
         )}
       </div>
+
+      <UserListModal
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false)
+          refreshPosts() // モーダルを閉じた時に投稿を再読み込み
+        }}
+      />
     </div>
   )
 }

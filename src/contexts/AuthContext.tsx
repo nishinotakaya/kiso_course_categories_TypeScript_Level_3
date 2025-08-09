@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react'
-import { saveUser, getUserByEmail, getAllUsers } from '../utils/indexedDB'
+import { saveUser, getUserByEmail, getAllUsers, createFollow, deleteFollow, getFollowingUserIds, isUserFollowing } from '../utils/indexedDB'
 import { User, AuthContextType } from '../types'
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -101,8 +101,60 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }
 
+  const followUser = async (userId: string): Promise<boolean> => {
+    if (!user) return false
+    try {
+      await createFollow(user.id, userId)
+      return true
+    } catch (error) {
+      console.error('フォローエラー:', error)
+      return false
+    }
+  }
+
+  const unfollowUser = async (userId: string): Promise<boolean> => {
+    if (!user) return false
+    try {
+      await deleteFollow(user.id, userId)
+      return true
+    } catch (error) {
+      console.error('アンフォローエラー:', error)
+      return false
+    }
+  }
+
+  const getFollowingUsers = async (): Promise<string[]> => {
+    if (!user) return []
+    try {
+      return await getFollowingUserIds(user.id)
+    } catch (error) {
+      console.error('フォロー中ユーザー取得エラー:', error)
+      return []
+    }
+  }
+
+  const isFollowing = async (userId: string): Promise<boolean> => {
+    if (!user) return false
+    try {
+      return await isUserFollowing(user.id, userId)
+    } catch (error) {
+      console.error('フォロー状態確認エラー:', error)
+      return false
+    }
+  }
+
   return (
-    <AuthContext.Provider value={{ user, users, login, logout, register }}>
+    <AuthContext.Provider value={{
+      user,
+      users,
+      login,
+      logout,
+      register,
+      followUser,
+      unfollowUser,
+      getFollowingUsers,
+      isFollowing
+    }}>
       {children}
     </AuthContext.Provider>
   )

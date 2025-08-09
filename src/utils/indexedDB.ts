@@ -1,8 +1,8 @@
 // IndexedDBのユーティリティ関数
-import { Post, User } from '../types'
+import { Post, User, Follow } from '../types'
 
 const DB_NAME = 'PostsAppDB'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 let dbInstance: IDBDatabase | null = null
 
@@ -37,6 +37,14 @@ export const initDB = (): Promise<IDBDatabase> => {
       if (!db.objectStoreNames.contains('users')) {
         const usersStore = db.createObjectStore('users', { keyPath: 'id' })
         usersStore.createIndex('email', 'email', { unique: true })
+      }
+
+      // フォローストアの作成
+      if (!db.objectStoreNames.contains('follows')) {
+        const followsStore = db.createObjectStore('follows', { keyPath: 'id' })
+        followsStore.createIndex('followerId', 'followerId', { unique: false })
+        followsStore.createIndex('followingId', 'followingId', { unique: false })
+        followsStore.createIndex('followerFollowing', ['followerId', 'followingId'], { unique: true })
       }
     }
   })
@@ -102,20 +110,31 @@ export const getPost = async (id: string): Promise<Post | null> => {
 }
 
 // 全投稿の取得
-export const getAllPosts = async (): Promise<Post[]> => {
+export const getAllPosts = async (userId?: string): Promise<Post[]> => {
   const db = await getDB()
-  const transaction = db.transaction(['posts'], 'readonly')
-  const store = transaction.objectStore('posts')
+  const transaction = db.transaction(['posts', 'follows'], 'readonly')
+  const postsStore = transaction.objectStore('posts')
 
-  return new Promise((resolve, reject) => {
-    const request = store.getAll()
-    request.onsuccess = () => {
-      const posts = request.result.sort((a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
-      resolve(posts)
+  return new Promise(async (resolve, reject) => {
+    try {
+      const request = postsStore.getAll()
+      request.onsuccess = async () => {
+        let posts = request.result.sort((a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        )
+
+        // ユーザーIDが指定されている場合、フォロー中のユーザーの投稿のみフィルタリング
+        if (userId) {
+          const followingUserIds = await getFollowingUserIds(userId)
+          posts = posts.filter(post => followingUserIds.includes(post.userId))
+        }
+
+        resolve(posts)
+      }
+      request.onerror = () => reject(request.error)
+    } catch (error) {
+      reject(error)
     }
-    request.onerror = () => reject(request.error)
   })
 }
 
@@ -173,6 +192,81 @@ export const getAllUsers = async (): Promise<User[]> => {
   return new Promise((resolve, reject) => {
     const request = store.getAll()
     request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// フォローの作成
+export const createFollow = async (followerId: string, followingId: string): Promise<void> => {
+  const db = await getDB()
+  const transaction = db.transaction(['follows'], 'readwrite')
+  const store = transaction.objectStore('follows')
+
+  const follow: Follow = {
+    id: `${followerId}-${followingId}-${Date.now()}`,
+    followerId,
+    followingId,
+    createdAt: new Date()
+  }
+
+  return new Promise((resolve, reject) => {
+    const request = store.add(follow)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// フォローの削除
+export const deleteFollow = async (followerId: string, followingId: string): Promise<void> => {
+  const db = await getDB()
+  const transaction = db.transaction(['follows'], 'readwrite')
+  const store = transaction.objectStore('follows')
+  const index = store.index('followerFollowing')
+
+  return new Promise((resolve, reject) => {
+    const request = index.getKey([followerId, followingId])
+    request.onsuccess = () => {
+      const key = request.result
+      if (key) {
+        const deleteRequest = store.delete(key)
+        deleteRequest.onsuccess = () => resolve()
+        deleteRequest.onerror = () => reject(deleteRequest.error)
+      } else {
+        resolve() // 既に削除されている場合
+      }
+    }
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// ユーザーがフォローしているユーザーIDの一覧を取得
+export const getFollowingUserIds = async (userId: string): Promise<string[]> => {
+  const db = await getDB()
+  const transaction = db.transaction(['follows'], 'readonly')
+  const store = transaction.objectStore('follows')
+  const index = store.index('followerId')
+
+  return new Promise((resolve, reject) => {
+    const request = index.getAll(userId)
+    request.onsuccess = () => {
+      const follows: Follow[] = request.result
+      const followingIds = follows.map(follow => follow.followingId)
+      resolve(followingIds)
+    }
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// ユーザーが特定のユーザーをフォローしているかチェック
+export const isUserFollowing = async (followerId: string, followingId: string): Promise<boolean> => {
+  const db = await getDB()
+  const transaction = db.transaction(['follows'], 'readonly')
+  const store = transaction.objectStore('follows')
+  const index = store.index('followerFollowing')
+
+  return new Promise((resolve, reject) => {
+    const request = index.get([followerId, followingId])
+    request.onsuccess = () => resolve(!!request.result)
     request.onerror = () => reject(request.error)
   })
 } 
