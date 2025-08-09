@@ -8,10 +8,10 @@ const Login: React.FC = () => {
   const navigate = useNavigate()
   const { login } = useAuth()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (email.trim() && password.trim()) {
-      const success = login(email, password)
+      const success = await login(email, password)
       if (success) {
         navigate('/posts')
       } else {

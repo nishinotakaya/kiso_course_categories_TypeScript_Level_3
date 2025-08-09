@@ -1,20 +1,6 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react'
-
-interface User {
-  id: string
-  username: string
-  email: string
-  password: string
-}
-
-// AuthContextTypeは、認証に関する状態と操作を定義.
-interface AuthContextType {
-  user: User | null
-  users: User[]
-  login: (email: string, password: string) => boolean
-  logout: () => void
-  register: (username: string, email: string, password: string) => boolean
-}
+import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react'
+import { saveUser, getUserByEmail, getAllUsers } from '../utils/indexedDB'
+import { User, AuthContextType } from '../types'
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
@@ -34,19 +20,33 @@ interface AuthProviderProps {
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null)
   const [users, setUsers] = useState<User[]>([])
-  let nextId = 1
 
-  // childrenの中身を確認（開発時のみ）
-  console.log('AuthProvider children:', children)
+  // 初期化時にIndexedDBからユーザーを読み込む
+  useEffect(() => {
+    const loadUsers = async () => {
+      try {
+        const allUsers = await getAllUsers()
+        setUsers(allUsers)
+      } catch (error) {
+        console.error('ユーザーの読み込みに失敗しました:', error)
+      }
+    }
+    loadUsers()
+  }, [])
 
-  const login = (email: string, password: string): boolean => {
-    const foundUser = users.find(u => u.email === email && u.password === password)
-    if (foundUser) {
-      setUser(foundUser)
-      console.log('ログイン成功:', foundUser)
-      return true
-    } else {
-      console.log('ログイン失敗: ユーザーが見つからないか、パスワードが間違っています')
+  const login = async (email: string, password: string): Promise<boolean> => {
+    try {
+      const foundUser = await getUserByEmail(email)
+      if (foundUser && foundUser.password === password) {
+        setUser(foundUser)
+        console.log('ログイン成功:', foundUser)
+        return true
+      } else {
+        console.log('ログイン失敗: ユーザーが見つからないか、パスワードが間違っています')
+        return false
+      }
+    } catch (error) {
+      console.error('ログインエラー:', error)
       return false
     }
   }
@@ -55,40 +55,50 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setUser(null)
   }
 
-  const register = (username: string, email: string, password: string): boolean => {
-    // メールアドレスの形式チェック
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
-      console.log('登録失敗: 正しいメールアドレスの形式で入力してください')
+  const register = async (username: string, email: string, password: string): Promise<boolean> => {
+    try {
+      // メールアドレスの形式チェック
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!emailRegex.test(email)) {
+        console.log('登録失敗: 正しいメールアドレスの形式で入力してください')
+        return false
+      }
+
+      // パスワードの長さチェック
+      if (password.length < 5) {
+        console.log('登録失敗: パスワードは5文字以上で入力してください')
+        return false
+      }
+
+      // メールアドレスの重複チェック
+      const existingUser = await getUserByEmail(email)
+      if (existingUser) {
+        console.log('登録失敗: このメールアドレスは既に登録されています')
+        return false
+      }
+
+      // IndexedDBにユーザーを保存
+      const userId = await saveUser({
+        username,
+        email,
+        password
+      })
+
+      const newUser: User = {
+        id: userId,
+        username,
+        email,
+        password
+      }
+
+      setUsers(prevUsers => [...prevUsers, newUser])
+      setUser(newUser)
+      console.log('ユーザー登録成功:', newUser)
+      return true
+    } catch (error) {
+      console.error('ユーザー登録エラー:', error)
       return false
     }
-
-    // パスワードの長さチェック
-    if (password.length < 5) {
-      console.log('登録失敗: パスワードは5文字以上で入力してください')
-      return false
-    }
-
-    // メールアドレスの重複チェック
-    const existingUser = users.find(u => u.email === email)
-    if (existingUser) {
-      console.log('登録失敗: このメールアドレスは既に登録されています')
-      return false
-    }
-
-    // ユーザーIDの自動生成
-    const newUser: User = {
-      id: nextId.toString(),
-      username: username,
-      email: email,
-      password: password
-    }
-
-    setUsers(prevUsers => [...prevUsers, newUser])
-    setUser(newUser)
-    nextId++
-    console.log('ユーザー登録成功:', newUser)
-    return true
   }
 
   return (
