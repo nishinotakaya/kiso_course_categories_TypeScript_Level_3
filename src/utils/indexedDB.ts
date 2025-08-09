@@ -1,8 +1,8 @@
 // IndexedDBのユーティリティ関数
-import { Post, User, Follow } from '../types'
+import { Post, User, Follow, Like } from '../types'
 
 const DB_NAME = 'PostsAppDB'
-const DB_VERSION = 2
+const DB_VERSION = 3
 
 let dbInstance: IDBDatabase | null = null
 
@@ -45,6 +45,14 @@ export const initDB = (): Promise<IDBDatabase> => {
         followsStore.createIndex('followerId', 'followerId', { unique: false })
         followsStore.createIndex('followingId', 'followingId', { unique: false })
         followsStore.createIndex('followerFollowing', ['followerId', 'followingId'], { unique: true })
+      }
+
+      // いいねストアの作成
+      if (!db.objectStoreNames.contains('likes')) {
+        const likesStore = db.createObjectStore('likes', { keyPath: 'id' })
+        likesStore.createIndex('userId', 'userId', { unique: false })
+        likesStore.createIndex('postId', 'postId', { unique: false })
+        likesStore.createIndex('userPost', ['userId', 'postId'], { unique: true })
       }
     }
   })
@@ -112,30 +120,53 @@ export const getPost = async (id: string): Promise<Post | null> => {
 // 全投稿の取得
 export const getAllPosts = async (userId?: string): Promise<Post[]> => {
   const db = await getDB()
-  const transaction = db.transaction(['posts', 'follows'], 'readonly')
-  const postsStore = transaction.objectStore('posts')
 
-  return new Promise(async (resolve, reject) => {
-    try {
-      const request = postsStore.getAll()
-      request.onsuccess = async () => {
-        let posts = request.result.sort((a, b) =>
+  if (userId) {
+    // フォロー中のユーザーの投稿のみを取得
+    const transaction = db.transaction(['posts', 'follows'], 'readonly')
+    const postsStore = transaction.objectStore('posts')
+    const followsStore = transaction.objectStore('follows')
+    const followsIndex = followsStore.index('followerId')
+
+    return new Promise((resolve, reject) => {
+      // まずフォロー中のユーザーIDを取得
+      const followsRequest = followsIndex.getAll(userId)
+      followsRequest.onsuccess = () => {
+        const follows: Follow[] = followsRequest.result
+        const followingUserIds = follows.map(follow => follow.followingId)
+
+        // 次に全投稿を取得してフィルタリング
+        const postsRequest = postsStore.getAll()
+        postsRequest.onsuccess = () => {
+          let posts = postsRequest.result.sort((a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          )
+          // 自分の投稿とフォロー中ユーザーの投稿を表示
+          posts = posts.filter(post =>
+            post.userId === userId || followingUserIds.includes(post.userId)
+          )
+          resolve(posts)
+        }
+        postsRequest.onerror = () => reject(postsRequest.error)
+      }
+      followsRequest.onerror = () => reject(followsRequest.error)
+    })
+  } else {
+    // 全投稿を取得
+    const transaction = db.transaction(['posts'], 'readonly')
+    const store = transaction.objectStore('posts')
+
+    return new Promise((resolve, reject) => {
+      const request = store.getAll()
+      request.onsuccess = () => {
+        const posts = request.result.sort((a, b) =>
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         )
-
-        // ユーザーIDが指定されている場合、フォロー中のユーザーの投稿のみフィルタリング
-        if (userId) {
-          const followingUserIds = await getFollowingUserIds(userId)
-          posts = posts.filter(post => followingUserIds.includes(post.userId))
-        }
-
         resolve(posts)
       }
       request.onerror = () => reject(request.error)
-    } catch (error) {
-      reject(error)
-    }
-  })
+    })
+  }
 }
 
 // 投稿の削除
@@ -266,6 +297,77 @@ export const isUserFollowing = async (followerId: string, followingId: string): 
 
   return new Promise((resolve, reject) => {
     const request = index.get([followerId, followingId])
+    request.onsuccess = () => resolve(!!request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// いいねの作成
+export const createLike = async (userId: string, postId: string): Promise<void> => {
+  const db = await getDB()
+  const transaction = db.transaction(['likes'], 'readwrite')
+  const store = transaction.objectStore('likes')
+
+  const like: Like = {
+    id: `${userId}-${postId}-${Date.now()}`,
+    userId,
+    postId,
+    createdAt: new Date()
+  }
+
+  return new Promise((resolve, reject) => {
+    const request = store.add(like)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// いいねの削除
+export const deleteLike = async (userId: string, postId: string): Promise<void> => {
+  const db = await getDB()
+  const transaction = db.transaction(['likes'], 'readwrite')
+  const store = transaction.objectStore('likes')
+  const index = store.index('userPost')
+
+  return new Promise((resolve, reject) => {
+    const request = index.getKey([userId, postId])
+    request.onsuccess = () => {
+      const key = request.result
+      if (key) {
+        const deleteRequest = store.delete(key)
+        deleteRequest.onsuccess = () => resolve()
+        deleteRequest.onerror = () => reject(deleteRequest.error)
+      } else {
+        resolve() // 既に削除されている場合
+      }
+    }
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// 投稿のいいね数を取得
+export const getLikeCountByPostId = async (postId: string): Promise<number> => {
+  const db = await getDB()
+  const transaction = db.transaction(['likes'], 'readonly')
+  const store = transaction.objectStore('likes')
+  const index = store.index('postId')
+
+  return new Promise((resolve, reject) => {
+    const request = index.count(postId)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// ユーザーが特定の投稿にいいねしているかチェック
+export const isPostLiked = async (userId: string, postId: string): Promise<boolean> => {
+  const db = await getDB()
+  const transaction = db.transaction(['likes'], 'readonly')
+  const store = transaction.objectStore('likes')
+  const index = store.index('userPost')
+
+  return new Promise((resolve, reject) => {
+    const request = index.get([userId, postId])
     request.onsuccess = () => resolve(!!request.result)
     request.onerror = () => reject(request.error)
   })

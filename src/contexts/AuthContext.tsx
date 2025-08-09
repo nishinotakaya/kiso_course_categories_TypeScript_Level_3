@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react'
-import { saveUser, getUserByEmail, getAllUsers, createFollow, deleteFollow, getFollowingUserIds, isUserFollowing } from '../utils/indexedDB'
+import { saveUser, getUserByEmail, getAllUsers, createFollow, deleteFollow, getFollowingUserIds, isUserFollowing, createLike, deleteLike, getLikeCountByPostId, isPostLiked } from '../utils/indexedDB'
 import { User, AuthContextType } from '../types'
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -143,6 +143,47 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }
 
+  const likePost = async (postId: string): Promise<boolean> => {
+    if (!user) return false
+    try {
+      await createLike(user.id, postId)
+      return true
+    } catch (error) {
+      console.error('いいねエラー:', error)
+      return false
+    }
+  }
+
+  const unlikePost = async (postId: string): Promise<boolean> => {
+    if (!user) return false
+    try {
+      await deleteLike(user.id, postId)
+      return true
+    } catch (error) {
+      console.error('いいね取り消しエラー:', error)
+      return false
+    }
+  }
+
+  const isLiked = async (postId: string): Promise<boolean> => {
+    if (!user) return false
+    try {
+      return await isPostLiked(user.id, postId)
+    } catch (error) {
+      console.error('いいね状態確認エラー:', error)
+      return false
+    }
+  }
+
+  const getLikeCount = async (postId: string): Promise<number> => {
+    try {
+      return await getLikeCountByPostId(postId)
+    } catch (error) {
+      console.error('いいね数取得エラー:', error)
+      return 0
+    }
+  }
+
   return (
     <AuthContext.Provider value={{
       user,
@@ -153,7 +194,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       followUser,
       unfollowUser,
       getFollowingUsers,
-      isFollowing
+      isFollowing,
+      likePost,
+      unlikePost,
+      isLiked,
+      getLikeCount
     }}>
       {children}
     </AuthContext.Provider>

@@ -61,7 +61,7 @@ const EditPost: React.FC = () => {
         ...post,
         content: content.trim()
       })
-      navigate('/posts')
+      navigate('/posts', { replace: true })
     } catch (error) {
       console.error('投稿の更新に失敗しました:', error)
       alert('投稿の更新に失敗しました')

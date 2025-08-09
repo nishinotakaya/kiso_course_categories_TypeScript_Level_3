@@ -22,6 +22,14 @@ export interface Follow {
   followingId: string // フォローされる人のID
   createdAt: Date
 }
+
+export interface Like {
+  id: string
+  userId: string     // いいねを押した人のID
+  postId: string     // いいねされた投稿のID
+  createdAt: Date
+}
+
 export interface AuthContextType {
   user: User | null
   users: User[]
@@ -32,4 +40,8 @@ export interface AuthContextType {
   unfollowUser: (userId: string) => Promise<boolean>
   getFollowingUsers: () => Promise<string[]>
   isFollowing: (userId: string) => Promise<boolean>
+  likePost: (postId: string) => Promise<boolean>
+  unlikePost: (postId: string) => Promise<boolean>
+  isLiked: (postId: string) => Promise<boolean>
+  getLikeCount: (postId: string) => Promise<number>
 } 

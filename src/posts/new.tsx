@@ -30,7 +30,8 @@ const NewPost: React.FC = () => {
         userId: user.id,
         username: user.username
       })
-      navigate('/posts')
+      // 投稿一覧に戻る際に確実に更新されるようにする
+      navigate('/posts', { replace: true })
     } catch (error) {
       console.error('投稿の保存に失敗しました:', error)
       alert('投稿の保存に失敗しました')
