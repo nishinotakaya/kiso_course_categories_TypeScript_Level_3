@@ -164,11 +164,24 @@ const Posts: React.FC = () => {
           <p>{user ? 'あなたとフォロー中のユーザーの投稿がありません' : '投稿がありません'}</p>
         ) : (
           posts.map((post) => (
-            <div key={post.id}>
+            <div key={post.id} style={{
+              border: '1px solid #ddd',
+              borderRadius: '8px',
+              padding: '15px',
+              marginBottom: '15px',
+              backgroundColor: '#fff'
+            }}>
               <div>
                 <p><strong>{post.username}</strong></p>
-                <p>{post.content}</p>
-                <p>投稿日時: {new Date(post.createdAt).toLocaleString()}</p>
+                <p style={{
+                  whiteSpace: 'pre-wrap',
+                  wordWrap: 'break-word',
+                  margin: '10px 0',
+                  lineHeight: '1.5'
+                }}>{post.content}</p>
+                <p style={{ color: '#666', fontSize: '14px' }}>
+                  投稿日時: {new Date(post.createdAt).toLocaleString()}
+                </p>
               </div>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                 <button

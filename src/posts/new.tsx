@@ -2,31 +2,24 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { savePost } from '../utils/indexedDB'
+import PostForm from '../components/PostForm'
 
 const NewPost: React.FC = () => {
-  const [content, setContent] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
+  const handleSubmit = async (content: string) => {
     if (!user) {
       alert('ログインが必要です')
       navigate('/users/login')
       return
     }
 
-    if (!content.trim()) {
-      alert('投稿内容を入力してください')
-      return
-    }
-
     setLoading(true)
     try {
       await savePost({
-        content: content.trim(),
+        content,
         userId: user.id,
         username: user.username
       })
@@ -40,28 +33,19 @@ const NewPost: React.FC = () => {
     }
   }
 
+  const handleCancel = () => {
+    navigate('/posts')
+  }
+
   return (
-    <div>
+    <div style={{ maxWidth: '600px', margin: '0 auto', padding: '20px' }}>
       <h1>新規投稿</h1>
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="content">投稿内容:</label>
-          <textarea
-            id="content"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="投稿内容を入力してください"
-            rows={5}
-            required
-          />
-        </div>
-        <button type="submit" disabled={loading}>
-          {loading ? '投稿中...' : '投稿する'}
-        </button>
-      </form>
-      <button onClick={() => navigate('/posts')}>
-        投稿一覧に戻る
-      </button>
+      <PostForm
+        onSubmit={handleSubmit}
+        onCancel={handleCancel}
+        submitLabel="投稿する"
+        isLoading={loading}
+      />
     </div>
   )
 }

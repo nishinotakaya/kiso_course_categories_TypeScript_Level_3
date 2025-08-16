@@ -3,11 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { getPost, updatePost } from '../utils/indexedDB'
 import { Post } from '../types'
+import PostForm from '../components/PostForm'
 
 const EditPost: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const [post, setPost] = useState<Post | null>(null)
-  const [content, setContent] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
@@ -22,7 +22,6 @@ const EditPost: React.FC = () => {
         const postData = await getPost(id)
         if (postData) {
           setPost(postData)
-          setContent(postData.content)
         } else {
           alert('投稿が見つかりません')
           navigate('/posts')
@@ -38,9 +37,7 @@ const EditPost: React.FC = () => {
     loadPost()
   }, [id, navigate])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
+  const handleSubmit = async (content: string) => {
     if (!user || !post) return
 
     // 自分の投稿のみ編集可能
@@ -50,16 +47,11 @@ const EditPost: React.FC = () => {
       return
     }
 
-    if (!content.trim()) {
-      alert('投稿内容を入力してください')
-      return
-    }
-
     setSaving(true)
     try {
       await updatePost({
         ...post,
-        content: content.trim()
+        content
       })
       navigate('/posts', { replace: true })
     } catch (error) {
@@ -70,6 +62,10 @@ const EditPost: React.FC = () => {
     }
   }
 
+  const handleCancel = () => {
+    navigate('/posts')
+  }
+
   if (loading) {
     return <div>読み込み中...</div>
   }
@@ -78,28 +74,20 @@ const EditPost: React.FC = () => {
     return <div>投稿が見つかりません</div>
   }
 
+  if (!user || user.id !== post.userId) {
+    return <div>この投稿を編集する権限がありません</div>
+  }
+
   return (
-    <div>
-      <h1>投稿編集</h1>
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="content">投稿内容:</label>
-          <textarea
-            id="content"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="投稿内容を入力してください"
-            rows={5}
-            required
-          />
-        </div>
-        <button type="submit" disabled={saving}>
-          {saving ? '更新中...' : '更新する'}
-        </button>
-      </form>
-      <button onClick={() => navigate('/posts')}>
-        投稿一覧に戻る
-      </button>
+    <div style={{ maxWidth: '600px', margin: '0 auto', padding: '20px' }}>
+      <h1>投稿を編集</h1>
+      <PostForm
+        initialContent={post.content}
+        onSubmit={handleSubmit}
+        onCancel={handleCancel}
+        submitLabel="更新する"
+        isLoading={saving}
+      />
     </div>
   )
 }
