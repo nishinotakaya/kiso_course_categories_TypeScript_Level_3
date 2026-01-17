@@ -9,10 +9,10 @@ const Register: React.FC = () => {
   const navigate = useNavigate()
   const { register } = useAuth()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (username.trim() && email.trim() && password.trim()) {
-      const success = register(username, email, password)
+      const success = await register(username, email, password)
       if (success) {
         navigate('/posts')
       } else {
